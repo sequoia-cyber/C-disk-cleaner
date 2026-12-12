@@ -14,8 +14,9 @@ config.json
 .DS_Store
 Thumbs.db
 
-# 临时截图
+# 临时截图（docs 下的预览图除外）
 *.png
+!docs/*.png
 
 # 工具内部记录
 .workbuddy/
