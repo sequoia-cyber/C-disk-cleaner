@@ -1,0 +1,21 @@
+# 运行时产物
+logs/
+cache/
+.quarantine/
+__pycache__/
+*.pyc
+
+# 本机配置（含个人路径与 AI 端点）
+config.json
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 临时截图
+*.png
+
+# 工具内部记录
+.workbuddy/

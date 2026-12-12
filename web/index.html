@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>磁盘清理 · C 盘</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-token="__APP_TOKEN__">
+
+<!-- 顶栏 -->
+<header class="bar">
+  <div class="bar-inner">
+    <a class="mark" href="#" aria-label="磁盘清理">
+      <span class="mark-dot"></span>
+      <span class="mark-text">磁盘清理</span>
+    </a>
+    <nav class="bar-nav">
+      <button class="ai-pill" id="aiBadge">
+        <span class="ai-dot"></span>
+        <span id="aiText">检测中</span>
+      </button>
+      <button class="icon-btn" id="btnSettings" aria-label="设置">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <div class="hintbar is-hidden" id="adminHint">
+    <strong>未以管理员身份运行</strong>
+    <span>Windows 更新缓存、组件日志这类系统级目录会因权限不足删不掉。右键「启动.bat」→ 以管理员身份运行，可清的量会多 5–10 GB。</span>
+  </div>
+
+  <div class="offline is-hidden" id="offlineBar">
+    <strong>服务已断开</strong>
+    <span>命令行窗口被关掉了。重新双击「启动.bat」，然后刷新本页。</span>
+  </div>
+
+  <!-- Hero -->
+  <section class="hero" id="hero">
+    <div class="hero-top">
+      <div class="hero-label">C 盘可用空间</div>
+      <div class="hero-meta">
+        <span id="heroTotal">—</span> 总容量
+        <span class="dot-sep"></span>
+        已用 <span id="heroUsed">—</span>%
+      </div>
+    </div>
+
+    <div class="hero-figure">
+      <span class="hero-num" id="heroNum">0</span>
+      <span class="hero-unit">GB</span>
+    </div>
+
+    <div class="gauge" id="gauge">
+      <div class="gauge-fill" id="gaugeFill"></div>
+      <div class="gauge-ticks"></div>
+    </div>
+
+    <div class="hero-foot">
+      <div class="metric">
+        <span class="metric-k">可回收</span>
+        <span class="metric-v" id="mReclaim">—</span>
+      </div>
+      <div class="metric">
+        <span class="metric-k">安全项</span>
+        <span class="metric-v" id="mSafe">—</span>
+      </div>
+      <div class="metric">
+        <span class="metric-k">已勾选</span>
+        <span class="metric-v" id="mSelected">0 B</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tabs -->
+  <nav class="tabs" id="tabs">
+    <button class="tab is-active" data-tab="clean">清理建议</button>
+    <button class="tab" data-tab="space">空间地图</button>
+    <button class="tab" data-tab="files">大文件</button>
+    <span class="tab-ink" id="tabInk"></span>
+  </nav>
+
+  <!-- 清理建议 -->
+  <section class="panel is-active" data-panel="clean">
+    <div id="scanProgress" class="strip is-hidden">
+      <span class="strip-spin"></span>
+      <span id="scanText">正在扫描…</span>
+      <span class="strip-pct" id="scanPct">0%</span>
+    </div>
+    <div id="cleanList"></div>
+  </section>
+
+  <!-- 空间地图 -->
+  <section class="panel" data-panel="space">
+    <div class="space-head">
+      <nav class="crumbs" id="crumbs"></nav>
+      <span class="space-sum" id="spaceSum"></span>
+    </div>
+    <div id="spaceList" class="space-list">
+      <div class="placeholder">选择一个盘符开始分析</div>
+    </div>
+  </section>
+
+  <!-- 大文件 -->
+  <section class="panel" data-panel="files">
+    <div class="space-head">
+      <div>
+        <div class="panel-title">大文件</div>
+        <div class="panel-sub">超过 200 MB · 仅展示，本工具不会删除它们</div>
+      </div>
+      <button class="btn btn-quiet" id="btnScanFiles">开始扫描</button>
+    </div>
+    <div id="fileList" class="space-list">
+      <div class="placeholder">扫描用户目录，找出真正占地的东西</div>
+    </div>
+  </section>
+
+  <!-- 系统占用 -->
+  <section class="sysblock" id="sysBlock"></section>
+
+</main>
+
+<!-- 底部操作条 -->
+<div class="dock" id="dock">
+  <div class="dock-inner">
+    <div class="dock-info">
+      <span class="dock-count" id="dockCount">0</span>
+      <span class="dock-label">项已选 · 预计释放</span>
+      <span class="dock-size" id="dockSize">0 B</span>
+    </div>
+    <div class="dock-actions">
+      <button class="btn btn-text" id="btnClearSel">取消</button>
+      <button class="btn btn-solid" id="btnClean" disabled>清理选中</button>
+    </div>
+  </div>
+</div>
+
+<!-- 确认弹窗 -->
+<div class="veil is-hidden" id="confirmModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-badge danger">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 9v4M12 17h.01" stroke-linecap="round"/>
+          <path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <h2>确认清理</h2>
+        <p id="confirmSub">以下内容将被删除</p>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <ul class="tickets" id="confirmList"></ul>
+      <div class="alert is-hidden" id="cautionWarn">
+        <strong>此操作可能造成数据丢失</strong>
+        <p>选中项包含「需确认」级别的内容，删除后只能从回收站恢复。</p>
+      </div>
+      <label class="confirm-type is-hidden" id="typeWrap">
+        <span>输入 <code>确认清理</code> 继续</span>
+        <input id="typeConfirm" type="text" autocomplete="off" spellcheck="false" placeholder="确认清理">
+      </label>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-text" id="btnCancelClean">取消</button>
+      <button class="btn btn-danger" id="btnDoClean" disabled>删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 结果弹窗 -->
+<div class="veil is-hidden" id="resultModal">
+  <div class="sheet sheet-sm">
+    <div class="sheet-head">
+      <div class="sheet-badge ok">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4">
+          <path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <h2 id="resultTitle">清理完成</h2>
+        <p id="resultSub">—</p>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <div id="resultList" class="tickets"></div>
+      <div id="resultTip" class="alert is-hidden"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-quiet is-hidden" id="btnEmptyBin">清空回收站释放空间</button>
+      <button class="btn btn-solid" id="btnCloseResult">好</button>
+    </div>
+  </div>
+</div>
+
+<!-- 清理进度 -->
+<div class="veil is-hidden" id="progressModal">
+  <div class="sheet sheet-sm">
+    <div class="sheet-head">
+      <div class="sheet-badge run">
+        <span class="strip-spin"></span>
+      </div>
+      <div>
+        <h2 id="progTitle">正在清理</h2>
+        <p id="progSub">—</p>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <div class="prog">
+        <div class="prog-bar"><i id="progFill"></i></div>
+        <div class="prog-meta">
+          <span id="progNow">准备中</span>
+          <span class="prog-eta" id="progEta"></span>
+          <span id="progPct">0%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="veil is-hidden" id="settingsModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <h2>设置</h2>
+        <p>本地 AI 与安全选项</p>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <label class="field">
+        <span class="field-k">AI 地址</span>
+        <input id="cfgEndpoint" type="text" placeholder="留空自动探测">
+        <em>支持 Ollama 与 OpenAI 兼容接口</em>
+      </label>
+      <label class="field">
+        <span class="field-k">模型</span>
+        <input id="cfgModel" type="text" placeholder="留空自动选择，优先纯文本模型">
+      </label>
+      <label class="field field-row">
+        <input id="cfgRecycle" type="checkbox" checked>
+        <span>需确认项送入回收站</span>
+      </label>
+      <div class="field-note">缓存类（安全项）直接删除，否则文件只是搬进回收站，C 盘空间并不会变多。</div>
+      <label class="field">
+        <span class="field-k">单次清理文件上限</span>
+        <input id="cfgMax" type="number" min="100" max="200000" step="100">
+      </label>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-text" id="btnCancelSettings">取消</button>
+      <button class="btn btn-solid" id="btnSaveSettings">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast is-hidden" id="toast"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

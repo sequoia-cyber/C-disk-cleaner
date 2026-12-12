@@ -1,0 +1,22 @@
+{
+    "server": {
+        "host": "127.0.0.1",
+        "port": 8777,
+        "auto_open_browser": true
+    },
+    "ai": {
+        "enabled": true,
+        "endpoint": "",
+        "model": "",
+        "timeout": 90,
+        "auto_scan_ports": [
+            11434,
+            1234
+        ]
+    },
+    "safety": {
+        "use_recycle_bin": true,
+        "max_files_per_task": 20000,
+        "require_confirm_for_caution": true
+    }
+}
